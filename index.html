@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>识谱练习</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Music&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday practice tool, calm and focused
+   IDEA a piano's music stand: ebony fallboard with its red felt strip, staff paper, real keys
+   PICTURE the staff card with one large note, the keyboard right beneath it
+   COLOUR ebony #111, ivory white, felt red for mistakes, clear blue for correct
+   TYPE Figtree for Latin letters and figures, system CJK face for Chinese
+   LAYOUT laptop: band, staff, keys, then settings beside stats; phone: same order stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#ececec);--mut:light-dark(#5c5c5c,#a6a6a6);--line:light-dark(#dedede,#2e2e2e);--paper:light-dark(#ffffff,#1a1a1a);--panel:light-dark(#f5f5f3,#1c1c1c);--felt:light-dark(#c8102e,#ff5a68);--ok:light-dark(#1d5fd6,#78a8ff)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{background:#111;color:#f4f4f4}
+.hdr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;padding-top:18px;padding-bottom:16px}
+h1{margin:0;font-size:clamp(26px,4vw,34px);line-height:1.05;letter-spacing:-.02em;font-weight:800}
+.hud{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;color:#cfcfcf}
+.hud b{color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hud .t b{color:#ff8a95}
+.felt{height:8px;background:#c8102e}
+.stand{margin-top:18px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px 8px 12px}
+.fig{position:relative;height:clamp(220px,36vh,330px)}
+.fig.grand{height:clamp(320px,52vh,460px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.sl{stroke:var(--ink);stroke-width:1.2}
+.clef{fill:var(--ink);font-family:"Noto Music","Bravura","Apple Symbols","Segoe UI Symbol",serif}
+.lb{font-size:13px;fill:var(--mut);paint-order:stroke;stroke:var(--paper);stroke-width:4px}
+.nt{transform-box:fill-box;transform-origin:center;animation:pop .2s ease-out}
+@keyframes pop{from{transform:scale(.85);opacity:.4}to{transform:scale(1);opacity:1}}
+.fb{margin:4px 8px 0;min-height:3.2em;font-size:16px;text-align:center}
+.fb.ok{color:var(--ok)}
+.fb.bad b{color:var(--felt)}
+.keys{margin-top:14px}
+.kbs{overflow-x:auto;padding-bottom:2px}
+.kb{position:relative;height:clamp(130px,22vh,190px);display:flex;min-width:calc(var(--n) * 24px);margin-bottom:30px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.w{flex:1 1 0;background:#fff;border:1px solid #9a9a9a;border-top:0;border-radius:0 0 6px 6px;margin-right:-1px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:13px;color:#333;cursor:pointer}
+.b{position:absolute;top:0;height:62%;background:#151515;border-radius:0 0 4px 4px;cursor:pointer;z-index:2;box-shadow:inset 0 -6px 0 #2e2e2e}
+.w.hint{background:#c7dbff}
+.b.hint{background:#2f62c9;box-shadow:none}
+.w.okf{background:#9ec0ff}
+.b.okf{background:#3a6fe0}
+.w.badf{background:#ffbcc4}
+.b.badf{background:#c8102e}
+.mc{position:absolute;top:calc(100% + 6px);font-size:13px;color:var(--mut);transform:translateX(-50%);white-space:nowrap}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:6px}
+@media(max-width:720px){.lower{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border-radius:14px;padding:16px 18px}
+h2{margin:0 0 12px;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-.01em}
+.l{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}
+select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-height:44px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.seg{display:flex;gap:6px;margin:12px 0}
+.seg button{flex:1}
+.tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tg button{text-align:left}
+details{margin-top:12px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-width:54px;padding:6px 8px;font-variant-numeric:tabular-nums}
+.cap{font-size:14px;color:var(--mut);margin:0 0 8px}
+.row{display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:16px}
+.row b{font-weight:600;white-space:nowrap}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--felt)}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
+.empty{color:var(--mut);font-size:15px;margin:0}
+.note{color:var(--mut);font-size:13px;margin:10px 0 0}
+#reset{margin-top:12px}
+.help{color:var(--mut);font-size:14px;margin:16px 0 32px}
+.mic{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:10px 8px 0;padding-top:12px;border-top:1px solid var(--line)}
+.mi{flex:1 1 180px}
+#micSt{font-size:14px;color:var(--mut)}
+.lv{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}
+.lv i{display:block;height:100%;width:0;background:var(--ok)}
+.heard{font-size:15px;white-space:nowrap;color:var(--mut)}
+.heard b{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.sens{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);white-space:nowrap}
+input[type=range]{width:120px;accent-color:#c8102e;min-height:44px}
+.hist{margin-top:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin-bottom:6px}
+.tile{background:var(--paper);border-radius:10px;padding:10px 12px}
+.tile span{display:block;font-size:13px;color:var(--mut)}
+.tile b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trend{font-size:17px;font-weight:600;margin:14px 0 4px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.ctl button,.filebtn{flex:1 1 auto}
+.chart{position:relative;height:230px;background:var(--paper);border-radius:10px}
+.chart>svg{position:absolute;inset:0;width:100%;height:100%}
+.chart text{font-size:13px;fill:var(--mut)}
+.chart .lv{fill:var(--ok);font-weight:600;paint-order:stroke;stroke:var(--paper);stroke-width:4px}
+.ax{stroke:var(--line);stroke-width:1}
+.ln{fill:none;stroke:var(--ok);stroke-width:2.5;stroke-linejoin:round}
+.dt{fill:var(--ok)}
+.br{fill:var(--ok);opacity:.45}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 6px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut)}
+.filebtn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;font-size:15px;position:relative}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.sync{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+h3{font-size:17px;line-height:1.3;margin:0 0 6px;font-weight:800}
+.fld{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-height:44px;margin-bottom:10px}
+.fld:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+#syncSt{font-size:15px;color:var(--ink);margin:0 0 4px}
+@media(prefers-reduced-motion:reduce){.nt{animation:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap hdr"><h1>识谱练习</h1><div class="hud" id="hud"></div></div></header>
+<div class="felt"></div>
+<main class="wrap">
+<section class="stand">
+<div class="fig" id="fig"><svg id="staff" role="img" aria-label="五线谱上的一个音符"></svg></div>
+<p id="fb" class="fb">看谱，在下面的键盘上点出这个音</p>
+<div class="mic">
+<button id="micBtn" aria-pressed="false">开启麦克风</button>
+<div class="mi"><span id="micSt">点"开启麦克风"，然后直接在真琴上弹</span><div class="lv" aria-hidden="true"><i id="lvl"></i></div></div>
+<span class="heard">听到 <b id="heard">–</b></span>
+<label class="sens" for="sens">灵敏度 <input type="range" id="sens" min="1" max="10" step="1"></label>
+</div>
+</section>
+<section class="keys"><div class="kbs" id="kbs"><div class="kb" id="kb"></div></div></section>
+<section class="lower">
+<div class="panel">
+<h2>练什么</h2>
+<label class="l" for="preset">音域</label>
+<select id="preset"></select>
+<div class="seg" role="group" aria-label="模式"><button id="mPractice" aria-pressed="true">练习</button><button id="mTimed" aria-pressed="false">60 秒挑战</button></div>
+<div class="tg">
+<button id="tLm" aria-pressed="false">显示地标音</button>
+<button id="tLt" aria-pressed="false">键上显示音名</button>
+<button id="tAcc" aria-pressed="false">加入升降号</button>
+<button id="tWeak" aria-pressed="true">弱项多练</button>
+<button id="tSnd" aria-pressed="false">点键有声音</button>
+</div>
+<details id="cust"><summary>自定义要练的音</summary>
+<div class="seg" role="group" aria-label="谱号"><button data-clef="treble">高音谱号</button><button data-clef="bass">低音谱号</button><button data-clef="grand">大谱表</button></div>
+<div class="chips" id="chips"></div>
+</details>
+</div>
+<div class="panel">
+<h2>最容易错的音</h2>
+<p class="cap">按错误率和反应时间排序，越靠前越该多练</p>
+<div class="ctl" role="group" aria-label="统计范围"><button data-wk="all" aria-pressed="true">全部</button><button data-wk="7" aria-pressed="false">最近 7 天</button></div>
+<div id="weak"></div>
+<button id="reset">清空全部记录</button>
+</div>
+</section>
+<section class="panel hist">
+<h2>学习记录</h2>
+<div class="tiles" id="tiles"></div>
+<p class="trend" id="trend"></p>
+<div class="ctl" role="group" aria-label="曲线"><button data-ser="acc" aria-pressed="true">正确率</button><button data-ser="rt" aria-pressed="false">反应时间</button><button data-ser="min" aria-pressed="false">练习时长</button></div>
+<div class="ctl" role="group" aria-label="范围"><button data-scope="all" aria-pressed="true">全部音域</button><button data-scope="cur" aria-pressed="false">只看当前音域</button></div>
+<div class="chart"><svg id="chartSvg" role="img" aria-label="学习曲线"></svg></div>
+<details><summary>每次练习的记录</summary><div class="scroll"><table><thead><tr><th>开始时间</th><th>时长</th><th>题数</th><th>正确率</th><th>平均</th><th>同步</th></tr></thead><tbody id="sessRows"></tbody></table></div></details>
+<div class="sync">
+<h3>同步到 GitHub</h3>
+<p id="syncSt"></p>
+<div class="ctl"><button id="syncNow">结束本次并上传</button><button id="syncPull">从 GitHub 拉取记录</button></div>
+<details id="syncCfg"><summary>同步设置</summary>
+<label class="l" for="ghOwner">GitHub 用户名</label><input class="fld" id="ghOwner" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label class="l" for="ghRepo">仓库名</label><input class="fld" id="ghRepo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label class="l" for="ghToken">Token</label><input class="fld" id="ghToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+<div class="ctl"><button id="ghSave">保存并测试连接</button><button id="ghClear">清除 token</button></div>
+<p class="note">token 只保存在这台设备的浏览器里，不会写进网页代码，导出的备份里也没有它。生成时只授权这个仓库，权限只开 Issues 读写。</p>
+</details>
+</div>
+<div class="ctl"><button id="exp">导出备份</button><label class="filebtn">导入备份<input type="file" id="imp" accept="application/json,.json"></label></div>
+<p class="note">记录保存在这台设备的浏览器里。隔一段时间导出一次备份，换设备或清理浏览器后可以导回来。曲线上每个点是一个练习日，题数太少（不到 10 题）的日子不画正确率；换了音域难度会变，想看同一音域的进步就点"只看当前音域"。</p>
+<p class="note" id="histMsg" role="status"></p>
+</section>
+<p class="help">麦克风模式只认单个音：琴的音量开到中等，房间安静一些。没反应就把灵敏度调高，周围一有声音就乱判就调低。不开麦克风时也可以直接点屏幕键盘。中央 C 在你的 61 键琴上是从左数第 3 个 C；答错时，亮起的键就是正确答案。</p>
+</main>
+<script>
+{
+const LET=['C','D','E','F','G','A','B'],OFF=[0,2,4,5,7,9,11],CN=['零','一','二','三','四','五'];
+const PRESETS=[
+{id:'rc',name:'右手 C 位置（C4–G4）',clef:'treble',lo:28,hi:32},
+{id:'t8',name:'高音谱号 · 一个八度（C4–C5）',clef:'treble',lo:28,hi:35},
+{id:'ts',name:'高音谱号 · 谱内（C4–G5）',clef:'treble',lo:28,hi:39},
+{id:'tl',name:'高音谱号 · 含加线（A3–C6）',clef:'treble',lo:26,hi:42},
+{id:'lc',name:'左手 C 位置（C3–G3）',clef:'bass',lo:21,hi:25},
+{id:'b8',name:'低音谱号 · 一个八度（C3–C4）',clef:'bass',lo:21,hi:28},
+{id:'bl',name:'低音谱号 · 全部（E2–E4）',clef:'bass',lo:16,hi:30},
+{id:'g1',name:'大谱表 · 双手（C3–G4）',clef:'grand',lo:21,hi:32},
+{id:'ga',name:'大谱表 · 全部（E2–C6）',clef:'grand',lo:16,hi:42}];
+const RANGE={treble:[26,42],bass:[16,30],grand:[16,42]};
+const DEF={treble:[28,32],bass:[21,25],grand:[21,32]};
+const BOT={treble:30,bass:18};
+const LM={treble:[[28,'中央C'],[32,'G'],[35,'高音C']],bass:[[21,'C'],[24,'F'],[28,'中央C']]};
+const LMX={treble:{28:'中央C（下加一线）',32:'G（第二线）',35:'高音C（第三间）'},bass:{21:'C（第二间）',24:'F（第四线）',28:'中央C（上加一线）'}};
+const $=id=>document.getElementById(id);
+const store={get(){try{return JSON.parse(localStorage.getItem('sr-v1'))||{}}catch(e){return{}}},set(v){try{localStorage.setItem('sr-v1',JSON.stringify(v))}catch(e){}}};
+const db=store.get();db.notes=db.notes||{};db.best=db.best||{};db.sessions=Array.isArray(db.sessions)?db.sessions:[];
+const cfg=Object.assign({preset:'rc',clef:'treble',sel:null,lm:false,lt:false,acc:false,weak:true,snd:false,sens:6},db.cfg||{});
+const range=(a,b)=>{const r=[];for(let d=a;d<=b;d++)r.push(d);return r};
+if(!Array.isArray(cfg.sel)||!cfg.sel.length||!RANGE[cfg.clef]){const p=PRESETS[0];cfg.preset=p.id;cfg.clef=p.clef;cfg.sel=range(p.lo,p.hi)}
+const save=()=>{db.cfg=cfg;store.set(db)};
+const oct=d=>Math.floor(d/7),stp=d=>d%7;
+const midiOf=n=>12*(oct(n.d)+1)+OFF[stp(n.d)]+n.acc;
+const nameOf=n=>LET[stp(n.d)]+(n.acc>0?'♯':n.acc<0?'♭':'')+oct(n.d);
+const keyOf=n=>LET[stp(n.d)]+(n.acc>0?'#':n.acc<0?'b':'')+oct(n.d);
+const pretty=k=>k.replace(/^([A-G])#/,'$1♯').replace(/^([A-G])b/,'$1♭');
+const isWhite=m=>[0,2,4,5,7,9,11].includes(((m%12)+12)%12);
+function posName(s){
+if(s===-1)return'第一线下方';if(s===9)return'第五线上方';
+if(s<0)return s%2===0?'下加'+CN[-s/2]+'线':'下加'+CN[(-s-1)/2]+'线下方';
+if(s>8)return s%2===0?'上加'+CN[(s-8)/2]+'线':'上加'+CN[(s-9)/2]+'线上方';
+return s%2===0?'第'+CN[s/2+1]+'线':'第'+CN[(s-1)/2+1]+'间'}
+const posOf=n=>(n.clef==='treble'?'高音谱号':'低音谱号')+posName(n.d-BOT[n.clef]);
+const S={cur:null,prevKey:'',t0:0,missed:false,lock:false,noteCol:'ink',hintM:null,mode:'practice'};
+const sess={ok:0,tot:0,streak:0,tsum:0,tn:0};
+const timer={running:false,score:0,end:0,id:0};
+let actx=null;
+const mic={on:false,ctx:null,an:null,buf:null,stream:null,hist:[],sm:-1,sc:0,last:-1,onset:false,lastOn:0,thr:.012,frame:0};
+const promptText=()=>mic.on?'看谱，在琴上弹出这个音':'看谱，在下面的键盘上点出这个音';
+function pool(){const r=RANGE[cfg.clef];return cfg.sel.filter(d=>d>=r[0]&&d<=r[1]).sort((a,b)=>a-b)}
+function clefFor(d){if(cfg.clef!=='grand')return cfg.clef;if(d<28)return'bass';if(d>28)return'treble';return Math.random()<.5?'treble':'bass'}
+function variants(d){const s=stp(d),v=[0];if(cfg.acc){if([0,1,3,4,5].includes(s))v.push(1);if([1,2,4,5,6].includes(s))v.push(-1)}return v}
+function pick(){
+const ds=pool();if(!ds.length)return null;
+let c=[];
+for(const d of ds){const vs=variants(d);for(const a of vs){const n={d,acc:a};let w=a===0?Math.max(vs.length-1,1):1;
+if(cfg.weak){const st=db.notes[keyOf(n)];w*=st&&st.n?1+3*(1-st.ok/st.n)+Math.min((st.ok?st.t/st.ok:3000)/1500,2):2}
+c.push({n,w})}}
+if(c.length>1)c=c.filter(x=>keyOf(x.n)!==S.prevKey);
+let r=Math.random()*c.reduce((s,x)=>s+x.w,0);
+for(const x of c){r-=x.w;if(r<=0)return x.n}
+return c[c.length-1].n}
+function kbRange(){const ds=pool();const lo=ds.length?ds[0]:28,hi=ds.length?ds[ds.length-1]:28;
+let a=oct(lo),b=oct(hi);if(a===b){if(a>=4)a--;else b++}
+a=Math.max(a,2);b=Math.min(b,6);return[12*(a+1),12*(b+2)]}
+function renderKb(){
+const kb=$('kb'),[lo,hi]=kbRange(),wh=[];
+for(let m=lo;m<=hi;m++)if(isWhite(m))wh.push(m);
+const N=wh.length;kb.style.setProperty('--n',N);
+let h=wh.map(m=>{const l=cfg.lt?LET[OFF.indexOf(m%12)]:'';return`<div class="w" data-m="${m}">${l}</div>`}).join('');
+wh.forEach((m,i)=>{if(i<N-1&&!isWhite(m+1))h+=`<div class="b" data-m="${m+1}" style="left:${((i+1)/N-.3/N)*100}%;width:${.6/N*100}%"></div>`});
+const ci=wh.indexOf(60);if(ci>=0)h+=`<div class="mc" style="left:${(ci+.5)/N*100}%">▲ 中央C</div>`;
+kb.innerHTML=h;
+if(S.hintM!==null){const e=keyEl(S.hintM);if(e)e.classList.add('hint')}
+const sc=$('kbs'),c4=keyEl(60);if(c4&&sc.scrollWidth>sc.clientWidth)sc.scrollLeft=c4.offsetLeft-sc.clientWidth/2+c4.offsetWidth/2}
+const keyEl=m=>$('kb').querySelector(`[data-m="${m}"]`);
+function head(x,y,col,c,d,bot,sp,ghost){
+const st=d-BOT[c],lc=ghost?col:'var(--ink)';let g='';
+const led=t=>{const ly=bot[c]-t*sp/2;g+=`<line x1="${x-1.2*sp}" x2="${x+1.2*sp}" y1="${ly}" y2="${ly}" stroke="${lc}" stroke-width="1.6"/>`};
+if(st<=-2)for(let t=-2;t>=st;t-=2)led(t);
+if(st>=10)for(let t=10;t<=st;t+=2)led(t);
+g+=`<ellipse cx="${x}" cy="${y}" rx="${.8*sp}" ry="${.56*sp}" fill="${col}" transform="rotate(-18 ${x} ${y})"/><ellipse cx="${x}" cy="${y}" rx="${.36*sp}" ry="${.27*sp}" fill="var(--paper)" transform="rotate(-50 ${x} ${y})"/>`;
+return ghost?`<g opacity=".5">${g}</g>`:g}
+function accSvg(x,y,a,col,sp){
+if(a>0)return`<g stroke="${col}" fill="none"><line x1="${x-.22*sp}" y1="${y-1.2*sp}" x2="${x-.22*sp}" y2="${y+1.3*sp}" stroke-width="${.11*sp}"/><line x1="${x+.22*sp}" y1="${y-1.3*sp}" x2="${x+.22*sp}" y2="${y+1.2*sp}" stroke-width="${.11*sp}"/><line x1="${x-.55*sp}" y1="${y-.25*sp}" x2="${x+.55*sp}" y2="${y-.5*sp}" stroke-width="${.24*sp}"/><line x1="${x-.55*sp}" y1="${y+.5*sp}" x2="${x+.55*sp}" y2="${y+.25*sp}" stroke-width="${.24*sp}"/></g>`;
+return`<g stroke="${col}" fill="none"><line x1="${x-.3*sp}" y1="${y-1.9*sp}" x2="${x-.3*sp}" y2="${y+.55*sp}" stroke-width="${.12*sp}"/><path d="M${x-.3*sp} ${y+.55*sp} C${x+.75*sp} ${y-.05*sp} ${x+.45*sp} ${y-.85*sp} ${x-.3*sp} ${y-.2*sp}" stroke-width="${.2*sp}"/></g>`}
+const cv=document.createElement('canvas').getContext('2d');
+function ink(g){try{cv.font='100px "Noto Music","Bravura","Apple Symbols","Segoe UI Symbol",serif';const m=cv.measureText(g);return{a:m.actualBoundingBoxAscent||0,d:m.actualBoundingBoxDescent||0,l:m.actualBoundingBoxLeft||0}}catch(e){return{a:0,d:0,l:0}}}
+function drawStaff(){
+const s=$('staff'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+const grand=cfg.clef==='grand',sp=grand?Math.min(H/19,16):Math.min(H/12,18),bot={};
+if(grand){bot.treble=H/2-2*sp;bot.bass=H/2+6*sp}else bot[cfg.clef]=H/2+2*sp;
+const L=10,R=W-10,staffs=grand?['treble','bass']:[cfg.clef];let o='';
+for(const c of staffs){
+for(let i=0;i<5;i++){const y=bot[c]-i*sp;o+=`<line x1="${L}" x2="${R}" y1="${y}" y2="${y}" class="sl"/>`}
+const top=bot[c]-4*sp,t=c==='treble'?top-1.39*sp:top-.05*sp,b=c==='treble'?bot[c]+1.63*sp:bot[c]-.46*sp;
+const g=c==='treble'?'\u{1D11E}':'\u{1D122}',m=ink(g),ih=m.a+m.d,lx=L+.6*sp;
+let F=4*sp,cy=b,cx=lx;if(ih>0){F=100*(b-t)/ih;cy=t+m.a*F/100;cx=lx+m.l*F/100}
+o+=`<text class="clef" x="${cx}" y="${cy}" style="font-size:${F}px">${g}</text>`}
+if(grand)o+=`<line x1="${L}" x2="${L}" y1="${bot.treble-4*sp}" y2="${bot.bass}" class="sl"/>`;
+if(cfg.lm)for(const c of staffs){
+const list=grand&&c==='bass'?LM.bass.filter(m=>m[0]!==28):LM[c];
+list.forEach((m,i)=>{const x=L+5*sp+i*3.2*sp,y=bot[c]-(m[0]-BOT[c])*sp/2;o+=head(x,y,'var(--mut)',c,m[0],bot,sp,true);
+const ly=grand&&c==='treble'?bot[c]-6.6*sp:bot[c]+3.4*sp;o+=`<text class="lb" x="${x}" y="${ly}" text-anchor="middle">${m[1]}</text>`})}
+if(S.cur){const n=S.cur,c=n.clef,y=bot[c]-(n.d-BOT[c])*sp/2,x=R-Math.max(W*.2,4.5*sp);
+const col=S.noteCol==='ok'?'var(--ok)':S.noteCol==='bad'?'var(--felt)':'var(--ink)';
+o+=`<g class="nt">${head(x,y,col,c,n.d,bot,sp,false)}${n.acc?accSvg(x-1.9*sp,y,n.acc,col,sp):''}</g>`}
+s.innerHTML=o}
+function fb(html,cls){const e=$('fb');e.innerHTML=html;e.className='fb'+(cls?' '+cls:'')}
+function hud(){
+const avg=sess.tn?(sess.tsum/sess.tn/1000).toFixed(1):'–';
+let h=sessClock()+`<span>正确 <b>${sess.ok} / ${sess.tot}</b></span><span>连对 <b>${sess.streak}</b></span><span>平均 <b>${avg} 秒</b></span>`;
+if(S.mode==='timed'){const left=timer.running?Math.max(0,Math.ceil((timer.end-performance.now())/1000)):0;h+=`<span class="t">剩余 <b>${left} 秒</b></span><span>本轮 <b>${timer.score}</b></span>`}
+$('hud').innerHTML=h}
+function explain(n){
+const lms=LM[n.clef].map(m=>m[0]);let best=lms[0];
+for(const m of lms)if(Math.abs(n.d-m)<Math.abs(n.d-best))best=m;
+const diff=n.d-best,base=LMX[n.clef][best];
+let s=diff===0?`它本身就是地标 ${base}`:`从地标 ${base} 往${diff>0?'上':'下'}数 ${Math.abs(diff)} 步`;
+if(n.acc>0)s+='，再升半音（右边紧挨着的黑键）';if(n.acc<0)s+='，再降半音（左边紧挨着的黑键）';return s}
+function setHint(m){S.hintM=m;const e=keyEl(m);if(e)e.classList.add('hint')}
+function clearHint(){S.hintM=null;$('kb').querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'))}
+function flash(el,c){if(!el)return;el.classList.add(c);setTimeout(()=>el.classList.remove(c),300)}
+function next(){
+const n=pick();S.missed=false;S.noteCol='ink';clearHint();
+if(!n){S.cur=null;fb('先在"自定义要练的音"里选几个音');drawStaff();return}
+n.clef=clefFor(n.d);S.cur=n;S.prevKey=keyOf(n);S.t0=performance.now();
+fb(promptText());drawStaff()}
+function play(m){
+if(!cfg.snd||mic.on)return;
+try{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();
+const c=actx,t=c.currentTime,f=440*Math.pow(2,(m-69)/12),o=c.createOscillator(),g=c.createGain();
+o.type='triangle';o.frequency.value=f;o.connect(g);g.connect(c.destination);
+g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+1.2);o.start(t);o.stop(t+1.3)}catch(e){}}
+function answer(m,el){
+play(m);
+if(!S.cur||S.lock)return false;
+if(S.mode==='timed'&&!timer.running)return false;
+const n=S.cur,target=midiOf(n),first=!S.missed,k=keyOf(n);
+const st=db.notes[k]||(db.notes[k]={n:0,ok:0,t:0});
+if(m===target){
+const dt=performance.now()-S.t0;
+if(first){st.n++;st.ok++;st.t+=Math.min(dt,15000);sess.tot++;sess.ok++;sess.streak++;sess.tsum+=dt;sess.tn++;if(timer.running)timer.score++}if(first)logAnswer(k,true,dt);
+S.noteCol='ok';clearHint();flash(el,'okf');fb(`对：${nameOf(n)} · ${posOf(n)}`,'ok');
+S.lock=true;drawStaff();hud();save();renderWeak();renderHist();
+setTimeout(()=>{S.lock=false;if(S.mode==='timed'&&!timer.running)return;next()},first?450:650);return true}
+else{
+if(first){st.n++;sess.tot++;sess.streak=0;S.missed=true;logAnswer(k,false,performance.now()-S.t0);save();renderWeak();renderHist()}
+S.noteCol='bad';flash(el,'badf');setHint(target);
+fb(`这是 <b>${nameOf(n)}</b>（${posOf(n)}）。${explain(n)}。点亮着的键继续。`,'bad');drawStaff();hud();return true}}
+function bestKey(){return cfg.preset+(cfg.acc?'+acc':'')}
+function tick(){
+if(!timer.running)return;
+if(performance.now()>=timer.end){
+timer.running=false;clearInterval(timer.id);clearHint();
+const k=bestKey(),old=db.best[k]||0,nb=timer.score>old;if(nb)db.best[k]=timer.score;save();
+fb(`时间到：60 秒答对 ${timer.score} 个${nb&&old?'，新纪录':''}（这个音域最好成绩 ${Math.max(old,timer.score)}）。点"60 秒挑战"再来一次。`,'ok')}
+hud()}
+function setMode(md){
+S.mode=md;$('mPractice').setAttribute('aria-pressed',md==='practice');$('mTimed').setAttribute('aria-pressed',md==='timed');
+clearInterval(timer.id);timer.running=false;S.lock=false;
+if(md==='timed'){timer.running=true;timer.score=0;timer.end=performance.now()+60000;timer.id=setInterval(tick,200)}
+hud();next()}
+function renderWeak(){
+const rows=Object.entries(weakSource()).filter(([,v])=>v.n>=3).map(([k,v])=>{const acc=v.ok/v.n,avg=v.ok?v.t/v.ok:4000;return{k,acc,avg,sc:(1-acc)*2+avg/2500}}).sort((a,b)=>b.sc-a.sc).slice(0,6);
+$('weak').innerHTML=rows.length?rows.map(r=>`<div class="row"><b>${pretty(r.k)}</b><div class="bar" title="错误率"><i style="width:${Math.round((1-r.acc)*100)}%"></i></div><span class="num">正确率 ${Math.round(r.acc*100)}% · ${(r.avg/1000).toFixed(1)} 秒</span></div>`).join(''):'<p class="empty">每个音练过 3 次以上，这里就会列出你最容易错、反应最慢的音。</p>'}
+function renderChips(){
+const r=RANGE[cfg.clef];
+$('chips').innerHTML=range(r[0],r[1]).map(d=>`<button data-d="${d}" aria-pressed="${cfg.sel.includes(d)}">${nameOf({d,acc:0})}</button>`).join('');
+document.querySelectorAll('[data-clef]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.clef===cfg.clef))}
+const TOG=[['tLm','lm'],['tLt','lt'],['tAcc','acc'],['tWeak','weak'],['tSnd','snd']];
+function syncToggles(){TOG.forEach(([id,k])=>$(id).setAttribute('aria-pressed',!!cfg[k]))}
+function refresh(){
+$('fig').classList.toggle('grand',cfg.clef==='grand');$('preset').value=cfg.preset;
+clearHint();renderKb();renderChips();syncToggles();save();
+if(S.mode==='timed')setMode('timed');else next()}
+$('preset').innerHTML=PRESETS.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')+'<option value="custom">自定义（在下面挑音）</option>';
+$('preset').addEventListener('change',e=>{const v=e.target.value;
+if(v==='custom'){cfg.preset='custom';$('cust').open=true;save();return}
+const p=PRESETS.find(x=>x.id===v);cfg.preset=p.id;cfg.clef=p.clef;cfg.sel=range(p.lo,p.hi);refresh()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;
+cfg.sel=cfg.sel.includes(d)?cfg.sel.filter(x=>x!==d):cfg.sel.concat(d);cfg.preset='custom';refresh()});
+document.querySelectorAll('[data-clef]').forEach(b=>b.addEventListener('click',()=>{
+cfg.clef=b.dataset.clef;const r=RANGE[cfg.clef];cfg.sel=cfg.sel.filter(d=>d>=r[0]&&d<=r[1]);
+if(!cfg.sel.length)cfg.sel=range(DEF[cfg.clef][0],DEF[cfg.clef][1]);cfg.preset='custom';refresh()}));
+TOG.forEach(([id,k])=>$(id).addEventListener('click',()=>{cfg[k]=!cfg[k];syncToggles();save();
+if(k==='lt')renderKb();if(k==='lm')drawStaff();if(k==='acc')next()}));
+$('mPractice').addEventListener('click',()=>setMode('practice'));
+$('mTimed').addEventListener('click',()=>setMode('timed'));
+$('kb').addEventListener('pointerdown',e=>{const k=e.target.closest('[data-m]');if(!k)return;e.preventDefault();answer(+k.dataset.m,k)});
+let armed=0;
+$('reset').addEventListener('click',e=>{const b=e.currentTarget;
+if(!armed){b.textContent='再点一次确认清空';armed=setTimeout(()=>{armed=0;b.textContent='清空全部记录'},3000);return}
+clearTimeout(armed);armed=0;b.textContent='清空全部记录';db.notes={};db.best={};db.sessions=[];curS=null;save();renderWeak();renderHist();hud()});
+const ro=new ResizeObserver(()=>drawStaff());ro.observe($('staff'));
+if(document.fonts){document.fonts.load('40px "Noto Music"','\u{1D11E}\u{1D122}').then(drawStaff).catch(()=>{});document.fonts.ready.then(drawStaff)}
+const thrOf=v=>.05*Math.pow(.004/.05,(v-1)/9);
+const midiName=m=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][m%12]+(Math.floor(m/12)-1);
+function yin(b,sr){
+const W=1024,maxT=Math.min(Math.floor(sr/75),b.length-W),minT=Math.floor(sr/1100),d=new Float32Array(maxT+2);
+for(let t=1;t<=maxT;t++){let s=0;for(let i=0;i<W;i++){const x=b[i]-b[i+t];s+=x*x}d[t]=s}
+let run=0;d[0]=1;for(let t=1;t<=maxT;t++){run+=d[t];d[t]=run?d[t]*t/run:1}
+let tau=-1;
+for(let t=minT;t<=maxT;t++){if(d[t]<.15){while(t+1<=maxT&&d[t+1]<d[t])t++;tau=t;break}}
+if(tau<0){let mn=1;for(let t=minT;t<=maxT;t++)if(d[t]<mn){mn=d[t];tau=t}if(mn>.3)return-1}
+if(tau<=1||tau>=maxT)return sr/tau;
+const a=d[tau-1],c=d[tau+1],v=d[tau],den=a+c-2*v,sh=den?(a-c)/(2*den):0;
+return sr/(tau+sh)}
+function micMsg(t){$('micSt').textContent=t}
+function micLoop(){
+if(!mic.on)return;requestAnimationFrame(micLoop);if((mic.frame++)%2)return;
+const an=mic.an,b=mic.buf;
+if(an.getFloatTimeDomainData)an.getFloatTimeDomainData(b);else{const u=new Uint8Array(b.length);an.getByteTimeDomainData(u);for(let i=0;i<b.length;i++)b[i]=(u[i]-128)/128}
+let r=0;for(let i=0;i<b.length;i++)r+=b[i]*b[i];r=Math.sqrt(r/b.length);
+$('lvl').style.width=Math.min(100,r/.15*100)+'%';
+const now=performance.now(),h=mic.hist;h.push(r);if(h.length>5)h.shift();
+if(r>mic.thr&&h.length>=4&&r>h[0]*1.6&&now-mic.lastOn>150){mic.onset=true;mic.lastOn=now}
+if(r<mic.thr*.6){mic.sm=-1;mic.sc=0;mic.last=-1;$('heard').textContent='–';return}
+if(r<mic.thr)return;
+const f=yin(b,mic.ctx.sampleRate);if(f<=0)return;
+const x=69+12*Math.log2(f/440),m=Math.round(x);if(Math.abs(x-m)>.45||m<36||m>96)return;
+if(m===mic.sm)mic.sc++;else{mic.sm=m;mic.sc=1}
+if(mic.sc>=3){$('heard').textContent=midiName(m);if(m!==mic.last||mic.onset){if(answer(m,keyEl(m))){mic.last=m;mic.onset=false}}}}
+async function micStart(){
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micMsg('这个浏览器拿不到麦克风。请用 https 地址在 Safari 或 Chrome 里打开。');return}
+micMsg('正在请求麦克风权限…');
+try{
+const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+const ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();
+const src=ctx.createMediaStreamSource(st),an=ctx.createAnalyser();an.fftSize=2048;src.connect(an);
+Object.assign(mic,{on:true,ctx,an,stream:st,buf:new Float32Array(an.fftSize),hist:[],sm:-1,sc:0,last:-1,onset:false});
+$('micBtn').setAttribute('aria-pressed','true');$('micBtn').textContent='关闭麦克风';
+micMsg('正在听：在真琴上弹谱上的音，音量条会跟着跳');
+if(S.cur&&!S.lock&&!S.missed)fb(promptText());
+requestAnimationFrame(micLoop)}
+catch(e){micMsg('没拿到麦克风权限。请在浏览器弹窗里点允许，或在设置里给这个网站打开麦克风。')}}
+function micStop(){
+mic.on=false;
+try{if(mic.stream)mic.stream.getTracks().forEach(t=>t.stop());if(mic.ctx)mic.ctx.close()}catch(e){}
+$('micBtn').setAttribute('aria-pressed','false');$('micBtn').textContent='开启麦克风';
+micMsg('麦克风已关闭，可以直接点屏幕键盘');$('lvl').style.width='0';$('heard').textContent='–';
+if(S.cur&&!S.lock&&!S.missed)fb(promptText())}
+$('micBtn').addEventListener('click',()=>{if(mic.on)micStop();else micStart()});
+$('sens').value=cfg.sens;mic.thr=thrOf(cfg.sens);
+$('sens').addEventListener('input',e=>{cfg.sens=+e.target.value;mic.thr=thrOf(cfg.sens);save()});
+if(!window.isSecureContext)micMsg('需要用 https 地址打开这个页面，才能用麦克风');
+let curS=null;const ui={ser:'acc',scope:'all',wk:'all'};
+const okKey=k=>/^[A-G][#b]?\d$/.test(k),num=v=>Number(v)||0;
+function cleanSession(x){const ns={};for(const[k,v]of Object.entries(x.notes||{}))if(okKey(k)&&Array.isArray(v))ns[k]=[num(v[0]),num(v[1]),num(v[2])];
+return{start:num(x.start),end:num(x.end),ms:num(x.ms),tot:num(x.tot),ok:num(x.ok),tsum:num(x.tsum),tn:num(x.tn),preset:String(x.preset||'').slice(0,40),notes:ns,synced:num(x.synced),closed:true}}
+function rebuildNotes(){db.notes={};for(const x of db.sessions)for(const[k,v]of Object.entries(x.notes||{})){const a=db.notes[k]||(db.notes[k]={n:0,ok:0,t:0});a.n+=v[0];a.ok+=v[1];a.t+=v[2]}}
+const GHK='sr-gh';
+const gh=(()=>{try{return JSON.parse(localStorage.getItem(GHK))||{}}catch(e){return{}}})();
+const ghSave=()=>{try{localStorage.setItem(GHK,JSON.stringify(gh))}catch(e){}};
+if(!gh.owner&&location.hostname.endsWith('.github.io')){gh.owner=location.hostname.slice(0,-10);const seg=location.pathname.split('/').filter(Boolean)[0];gh.repo=seg&&!/\.html?$/.test(seg)?seg:location.hostname}
+let syncing=false,syncErr='',okMsg='';
+const isClosed=(x,i)=>x.closed||i!==db.sessions.length-1||Date.now()-x.end>=600000;
+const pending=()=>db.sessions.filter((x,i)=>!x.synced&&x.tot>0&&isClosed(x,i));
+const repoPath=()=>`/repos/${encodeURIComponent(gh.owner||'')}/${encodeURIComponent(gh.repo||'')}`;
+async function api(path,opt){opt=opt||{};
+const headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+gh.token};if(opt.body)headers['Content-Type']='application/json';
+const r=await fetch('https://api.github.com'+path,{method:opt.method||'GET',body:opt.body,headers,cache:'no-store'});
+if(!r.ok){let m='';try{m=(await r.json()).message||''}catch(e){}const er=new Error(m);er.status=r.status;throw er}
+return r.status===204?null:r.json()}
+function errText(e){const st=e.status;
+if(!st)return'连不上 GitHub，记录先存在本地，有网后会自动补传';
+if(st===401)return'token 无效或已过期，请在同步设置里换一个新的';
+if(st===404)return'找不到这个仓库，或者 token 没有授权这个仓库';
+if(st===410)return'这个仓库关闭了 Issues，请在仓库 Settings → General → Features 里打开';
+if(st===403)return/rate limit/i.test(e.message||'')?'请求太频繁，稍后会自动重试':'token 权限不够，需要 Issues 的读写权限';
+return'同步失败（'+st+'）'+(e.message?'：'+e.message:'')}
+const presetLabel=k=>{const a=k.endsWith('+acc'),id=a?k.slice(0,-4):k,p=PRESETS.find(x=>x.id===id);return(p?p.name:'自定义')+(a?' + 升降号':'')};
+const fmtT=t=>{const d=new Date(t);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+function issueOf(x){
+const acc=x.tot?Math.round(x.ok/x.tot*100):0,avg=x.tn?(x.tsum/x.tn/1000).toFixed(1)+' 秒':'–',d=new Date(x.start);
+const title=`练习记录 · ${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())} · ${clock(x.ms)} · 正确率 ${acc}%`;
+const rows=Object.entries(x.notes||{}).sort((a,b)=>a[1][1]/a[1][0]-b[1][1]/b[1][0]).map(([k,v])=>`| ${pretty(k)} | ${v[0]} | ${v[0]?Math.round(v[1]/v[0]*100):0}% | ${v[1]?(v[2]/v[1]/1000).toFixed(1)+' 秒':'–'} |`).join('\n');
+const nr={};for(const[k,v]of Object.entries(x.notes||{}))nr[k]=[v[0],v[1],Math.round(v[2])];
+const data={v:1,start:x.start,end:x.end,ms:Math.round(x.ms),tot:x.tot,ok:x.ok,tsum:Math.round(x.tsum),tn:x.tn,preset:x.preset,notes:nr};
+const body=`**${fmtT(x.start)} – ${fmtT(x.end).slice(11)}**\n\n| 时长 | 题数 | 正确率 | 平均反应 | 音域 |\n|---|---|---|---|---|\n| ${clock(x.ms)} | ${x.tot} | ${acc}% | ${avg} | ${presetLabel(x.preset)} |\n\n| 音 | 次数 | 正确率 | 平均 |\n|---|---|---|---|\n${rows}\n\n<!-- sightread-data:${JSON.stringify(data)} -->\n`;
+return{title,body}}
+function renderSync(){
+const n=db.sessions.filter(x=>x.synced).length,p=pending().length;let t;
+if(!gh.token)t='还没有设置。展开下面的"同步设置"填入 token 后，每次练习都会自动存成仓库里的一个 issue。';
+else if(syncing)t='正在同步…';
+else{t=`${gh.owner}/${gh.repo} · 已上传 ${n} 次 · 待上传 ${p} 次`;if(gh.last)t+=' · 上次同步 '+fmtT(gh.last).slice(5);if(syncErr)t+=' · '+syncErr;else if(okMsg)t+=' · '+okMsg}
+$('syncSt').textContent=t;$('ghOwner').value=gh.owner||'';$('ghRepo').value=gh.repo||'';$('ghToken').placeholder=gh.token?'已保存（不显示），要换就粘贴新的':'github_pat_…'}
+async function syncUp(){
+if(!gh.token||syncing)return;const list=pending();if(!list.length){renderSync();return}
+syncing=true;okMsg='';renderSync();
+try{for(const x of list){const{title,body}=issueOf(x);let r;
+try{r=await api(repoPath()+'/issues',{method:'POST',body:JSON.stringify({title,body,labels:['practice']})})}
+catch(e){if(e.status===422)r=await api(repoPath()+'/issues',{method:'POST',body:JSON.stringify({title,body})});else throw e}
+x.synced=r.number;x.closed=true;save()}
+syncErr='';gh.last=Date.now();ghSave()}
+catch(e){syncErr=errText(e)}
+syncing=false;renderRows();renderSync()}
+async function syncDown(){
+if(!gh.token){$('syncCfg').open=true;return}if(syncing)return;
+syncing=true;okMsg='';renderSync();
+try{let page=1,added=0;const by=new Map(db.sessions.map(x=>[x.start,x]));
+for(;;){const list=await api(repoPath()+`/issues?labels=practice&state=all&per_page=100&page=${page}`);
+for(const it of list){if(it.pull_request)continue;const m=/<!-- sightread-data:(\{[\s\S]*?\}) -->/.exec(it.body||'');if(!m)continue;let j;try{j=JSON.parse(m[1])}catch(e){continue}
+const c=cleanSession(j);if(!c.start)continue;const ex=by.get(c.start);
+if(ex){if(!ex.synced)ex.synced=it.number}else{c.synced=it.number;db.sessions.push(c);by.set(c.start,c);added++}}
+if(list.length<100||page>=50)break;page++}
+db.sessions.sort((a,b)=>a.start-b.start);if(!Object.keys(db.notes).length)rebuildNotes();
+save();syncErr='';okMsg=`拉取完成，新增 ${added} 次记录`;gh.last=Date.now();ghSave();renderWeak();renderHist()}
+catch(e){syncErr=errText(e)}
+syncing=false;renderSync()}
+$('syncNow').addEventListener('click',()=>{
+if(curS&&curS.tot){curS.closed=true;save()}curS=null;hud();renderHist();
+if(!gh.token){$('syncCfg').open=true;okMsg='';renderSync();return}syncUp()});
+$('syncPull').addEventListener('click',syncDown);
+$('ghSave').addEventListener('click',async()=>{
+const o=$('ghOwner').value.trim(),r=$('ghRepo').value.trim(),tk=$('ghToken').value.trim();
+if(!o||!r){syncErr='请填写用户名和仓库名';renderSync();return}
+gh.owner=o;gh.repo=r;if(tk)gh.token=tk;$('ghToken').value='';
+if(!gh.token){syncErr='请粘贴 token';renderSync();return}
+ghSave();syncing=true;renderSync();
+try{const info=await api(repoPath());syncing=false;
+if(info&&info.has_issues===false){syncErr=errText({status:410});renderSync();return}
+syncErr='';okMsg='连接成功';renderSync();syncUp()}
+catch(e){syncing=false;syncErr=errText(e);renderSync()}});
+$('ghClear').addEventListener('click',()=>{delete gh.token;ghSave();syncErr='';okMsg='';renderSync()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')syncUp()});
+window.addEventListener('online',()=>syncUp());
+setInterval(()=>{if(gh.token&&pending().length)syncUp()},120000);
+setTimeout(syncUp,2000);
+
+const pad=n=>String(n).padStart(2,'0');
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const sessKey=()=>cfg.preset+(cfg.acc?'+acc':'');
+function logAnswer(k,ok,dt){
+const now=Date.now();
+if(!curS){const l=db.sessions[db.sessions.length-1];if(l&&!l.closed&&now-l.end<600000&&l.preset===sessKey()&&dayKey(l.start)===dayKey(now))curS=l}
+if(!curS||curS.closed||now-curS.end>=600000||curS.preset!==sessKey()||dayKey(curS.start)!==dayKey(now)){curS={start:now,end:now,ms:0,tot:0,ok:0,tsum:0,tn:0,preset:sessKey(),notes:{}};db.sessions.push(curS)}
+const gap=now-curS.end;curS.ms+=curS.tot?(gap<60000?gap:0):Math.min(dt,60000);
+curS.end=now;curS.tot++;
+const e=curS.notes[k]||(curS.notes[k]=[0,0,0]);e[0]++;
+if(ok){const c=Math.min(dt,15000);curS.ok++;curS.tsum+=c;curS.tn++;e[1]++;e[2]+=c}
+if(db.sessions.length>3000)db.sessions.splice(0,db.sessions.length-3000)}
+const clock=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h?h+':'+pad(m):m)+':'+pad(s%60)};
+const dur=ms=>{const m=Math.round(ms/60000);return m<60?m+' 分钟':Math.floor(m/60)+' 小时 '+(m%60)+' 分'};
+function sessClock(){if(!curS)return'<span>本次 <b>0:00</b></span>';const idle=Date.now()-curS.end,live=curS.ms+(idle<60000?idle:0);return`<span>本次 <b>${clock(live)}</b>${idle<60000?'':'（暂停）'}</span>`}
+function weakSource(){
+if(ui.wk==='all')return db.notes;
+const since=Date.now()-7*864e5,m={};
+for(const s of db.sessions){if(s.start<since)continue;for(const[k,v]of Object.entries(s.notes||{})){const a=m[k]||(m[k]={n:0,ok:0,t:0});a.n+=v[0];a.ok+=v[1];a.t+=v[2]}}
+return m}
+function days(scope){
+const m=new Map();
+for(const s of db.sessions){if(scope==='cur'&&s.preset!==sessKey())continue;const key=dayKey(s.start),a=m.get(key)||{key,ms:0,tot:0,ok:0,tsum:0,tn:0};a.ms+=s.ms;a.tot+=s.tot;a.ok+=s.ok;a.tsum+=s.tsum;a.tn+=s.tn;m.set(key,a)}
+return[...m.values()].filter(a=>a.tot>0).sort((a,b)=>a.key<b.key?-1:1)}
+function renderTiles(){
+const all=days('all'),td=all.find(d=>d.key===dayKey(Date.now())),set=new Set(all.map(d=>d.key)),c=new Date();
+let streak=0;if(!set.has(dayKey(c)))c.setDate(c.getDate()-1);while(set.has(dayKey(c))){streak++;c.setDate(c.getDate()-1)}
+const totMs=all.reduce((s,d)=>s+d.ms,0);
+$('tiles').innerHTML=[['今天练习',td?dur(td.ms):'0 分钟'],['今天正确率',td&&td.tot?Math.round(td.ok/td.tot*100)+'%':'–'],['连续练习',streak+' 天'],['累计时长',dur(totMs)]].map(([a,b])=>`<div class="tile"><span>${a}</span><b>${b}</b></div>`).join('')}
+function trendText(data){
+if(!data.length)return'';
+const last=data.slice(-7),prev=data.slice(-14,-7),agg=a=>a.reduce((s,d)=>({ms:s.ms+d.ms,tot:s.tot+d.tot,ok:s.ok+d.ok,tsum:s.tsum+d.tsum,tn:s.tn+d.tn}),{ms:0,tot:0,ok:0,tsum:0,tn:0}),A=agg(last),B=agg(prev),n=last.length;
+if(ui.ser==='acc'){const a=A.ok/A.tot*100;let s=`最近 ${n} 个练习日正确率 ${Math.round(a)}%`;if(B.tot){const d=Math.round(a-B.ok/B.tot*100);s+=d===0?'，和之前持平':`，比之前${d>0?'提高':'下降'} ${Math.abs(d)} 个百分点`}return s}
+if(ui.ser==='rt'){if(!A.tn)return'还没有答对的记录';const a=A.tsum/A.tn/1000;let s=`最近 ${n} 个练习日平均 ${a.toFixed(1)} 秒认出一个音`;if(B.tn){const d=a-B.tsum/B.tn/1000;s+=Math.abs(d)<.05?'，和之前持平':`，比之前${d<0?'快':'慢'}了 ${Math.abs(d).toFixed(1)} 秒`}return s}
+return`最近 ${n} 个练习日共练了 ${dur(A.ms)}`}
+function drawChart(){
+const s=$('chartSvg'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+const data=days(ui.scope).slice(-60);$('trend').textContent=trendText(data);
+if(!data.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">练完第一次，这里就会画出你的学习曲线</text>`;return}
+const val=d=>ui.ser==='acc'?(d.tot>=10?d.ok/d.tot*100:null):ui.ser==='rt'?(d.tn>=5?d.tsum/d.tn/1000:null):d.ms/60000;
+const vs=data.map(val),mx=Math.max(0,...vs.filter(v=>v!==null));
+const ymax=ui.ser==='acc'?100:ui.ser==='rt'?Math.max(1,Math.ceil(mx*2)/2):Math.max(10,Math.ceil(mx/10)*10);
+const fmt=v=>ui.ser==='acc'?Math.round(v)+'%':ui.ser==='rt'?v.toFixed(1)+'秒':Math.round(v)+'分';
+const l=50,r=16,t=22,b=30,pw=W-l-r,ph=H-t-b,n=data.length,X=i=>l+(i+.5)*pw/n,Y=v=>t+ph-v/ymax*ph;
+let o='';
+for(let i=0;i<=4;i++){const v=ymax*i/4,y=Y(v);o+=`<line class="ax" x1="${l}" x2="${W-r}" y1="${y}" y2="${y}"/><text x="${l-8}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`}
+if(ui.ser==='min'){const bw=Math.max(3,Math.min(28,pw/n*.6));vs.forEach((v,i)=>{o+=`<rect class="br" x="${X(i)-bw/2}" y="${Y(v)}" width="${bw}" height="${t+ph-Y(v)}" rx="2"/>`})}
+else{let p='';vs.forEach((v,i)=>{if(v===null)return;p+=(p?'L':'M')+X(i)+' '+Y(v)});if(p)o+=`<path class="ln" d="${p}"/>`;vs.forEach((v,i)=>{if(v!==null)o+=`<circle class="dt" cx="${X(i)}" cy="${Y(v)}" r="${n>30?2.5:4}"/>`})}
+const li=n-1,lv=vs[li];
+if(lv!==null){const x=X(li),end=x>W-r-30;o+=`<text class="lv" x="${end?W-r:x}" y="${Math.max(14,Y(lv)-10)}" text-anchor="${end?'end':'middle'}">${fmt(lv)}</text>`}
+const step=Math.ceil(n/(W<520?4:7));
+data.forEach((d,i)=>{if(i%step===0||(i===li&&li%step>=step/2)){const p=d.key.split('-');o+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${+p[1]}/${+p[2]}</text>`}});
+s.innerHTML=o}
+function renderRows(){
+const rows=db.sessions.slice(-20).reverse();
+$('sessRows').innerHTML=rows.length?rows.map(x=>{const d=new Date(x.start);return`<tr><td>${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}</td><td>${clock(x.ms)}</td><td>${x.tot}</td><td>${x.tot?Math.round(x.ok/x.tot*100)+'%':'–'}</td><td>${x.tn?(x.tsum/x.tn/1000).toFixed(1)+' 秒':'–'}</td><td>${x.synced?'#'+x.synced:'–'}</td></tr>`}).join(''):'<tr><td colspan="6">还没有记录</td></tr>'}
+function renderHist(){renderTiles();drawChart();renderRows();renderSync()}
+function syncSeg(){
+document.querySelectorAll('[data-ser]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ser===ui.ser));
+document.querySelectorAll('[data-scope]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===ui.scope));
+document.querySelectorAll('[data-wk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.wk===ui.wk))}
+document.querySelectorAll('[data-ser]').forEach(b=>b.addEventListener('click',()=>{ui.ser=b.dataset.ser;syncSeg();drawChart()}));
+document.querySelectorAll('[data-scope]').forEach(b=>b.addEventListener('click',()=>{ui.scope=b.dataset.scope;syncSeg();drawChart()}));
+document.querySelectorAll('[data-wk]').forEach(b=>b.addEventListener('click',()=>{ui.wk=b.dataset.wk;syncSeg();renderWeak()}));
+const histMsg=t=>{$('histMsg').textContent=t};
+$('exp').addEventListener('click',()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='sightread-backup-'+dayKey(Date.now())+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);histMsg('备份文件已生成')}catch(e){histMsg('导出失败，请再试一次')}});
+$('imp').addEventListener('change',async e=>{
+const f=e.target.files[0];e.target.value='';if(!f)return;
+try{
+const j=JSON.parse(await f.text());if(!j||typeof j!=='object'||!Array.isArray(j.sessions))throw new Error('这不是本页面导出的备份文件');
+if(!window.confirm('导入会用备份里的记录替换这台设备上的记录，确定吗？'))return;
+const notes={},best={};
+for(const[k,v]of Object.entries(j.notes||{}))if(okKey(k)&&v)notes[k]={n:num(v.n),ok:num(v.ok),t:num(v.t)};
+for(const[k,v]of Object.entries(j.best||{}))best[String(k)]=num(v);
+db.sessions=j.sessions.filter(x=>x&&typeof x==='object').map(cleanSession).filter(x=>x.start).sort((a,b)=>a.start-b.start);
+db.notes=notes;db.best=best;curS=null;save();renderWeak();renderHist();hud();histMsg('已导入 '+db.sessions.length+' 次练习记录')}
+catch(err){histMsg('导入失败：'+err.message)}});
+const ro2=new ResizeObserver(()=>drawChart());ro2.observe($('chartSvg'));
+setInterval(hud,1000);
+refresh();renderWeak();hud();renderHist();
+}
+</script>
+</body>
+</html>
