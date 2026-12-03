@@ -147,6 +147,7 @@ h3{font-size:17px;line-height:1.3;margin:0 0 6px;font-weight:800}
 <button id="tAcc" aria-pressed="false">加入升降号</button>
 <button id="tWeak" aria-pressed="true">弱项多练</button>
 <button id="tSnd" aria-pressed="false">点键有声音</button>
+<button id="tDual" aria-pressed="false">双手同时出题</button>
 </div>
 <details id="cust"><summary>自定义要练的音</summary>
 <div class="seg" role="group" aria-label="谱号"><button data-clef="treble">高音谱号</button><button data-clef="bass">低音谱号</button><button data-clef="grand">大谱表</button></div>
@@ -168,7 +169,7 @@ h3{font-size:17px;line-height:1.3;margin:0 0 6px;font-weight:800}
 <div class="ctl" role="group" aria-label="曲线"><button data-ser="acc" aria-pressed="true">正确率</button><button data-ser="rt" aria-pressed="false">反应时间</button><button data-ser="min" aria-pressed="false">练习时长</button></div>
 <div class="ctl" role="group" aria-label="范围"><button data-scope="all" aria-pressed="true">全部音域</button><button data-scope="cur" aria-pressed="false">只看当前音域</button></div>
 <div class="chart"><svg id="chartSvg" role="img" aria-label="学习曲线"></svg></div>
-<details><summary>每次练习的记录</summary><div class="scroll"><table><thead><tr><th>开始时间</th><th>时长</th><th>题数</th><th>正确率</th><th>平均</th><th>同步</th></tr></thead><tbody id="sessRows"></tbody></table></div></details>
+<details><summary>每次练习的记录</summary><div class="scroll"><table><thead><tr><th>开始时间</th><th>时长</th><th>音数</th><th>正确率</th><th>平均</th><th>同步</th></tr></thead><tbody id="sessRows"></tbody></table></div></details>
 <div class="sync">
 <h3>同步到 GitHub</h3>
 <p id="syncSt"></p>
@@ -198,8 +199,12 @@ const PRESETS=[
 {id:'lc',name:'左手 C 位置（C3–G3）',clef:'bass',lo:21,hi:25},
 {id:'b8',name:'低音谱号 · 一个八度（C3–C4）',clef:'bass',lo:21,hi:28},
 {id:'bl',name:'低音谱号 · 全部（E2–E4）',clef:'bass',lo:16,hi:30},
-{id:'g1',name:'大谱表 · 双手（C3–G4）',clef:'grand',lo:21,hi:32},
-{id:'ga',name:'大谱表 · 全部（E2–C6）',clef:'grand',lo:16,hi:42}];
+{id:'g1',name:'大谱表 · 左右手轮流（C3–G4）',clef:'grand',lo:21,hi:32},
+{id:'ga',name:'大谱表 · 左右手轮流 · 全部（E2–C6）',clef:'grand',lo:16,hi:42},
+{id:'d1',name:'双手同时 · C 位置（左 C3–G3，右 C4–G4）',clef:'grand',lo:21,hi:32,dual:true,sel:[21,22,23,24,25,28,29,30,31,32]},
+{id:'d8',name:'双手同时 · 一个八度（左 C3–B3，右 C4–C5）',clef:'grand',lo:21,hi:35,dual:true},
+{id:'da',name:'双手同时 · 全部（左 E2–B3，右 C4–C6）',clef:'grand',lo:16,hi:42,dual:true}];
+const applyPreset=p=>{cfg.preset=p.id;cfg.clef=p.clef;cfg.sel=p.sel?p.sel.slice():range(p.lo,p.hi);cfg.dual=!!p.dual};
 const RANGE={treble:[26,42],bass:[16,30],grand:[16,42]};
 const DEF={treble:[28,32],bass:[21,25],grand:[21,32]};
 const BOT={treble:30,bass:18};
@@ -208,7 +213,7 @@ const LMX={treble:{28:'中央C（下加一线）',32:'G（第二线）',35:'高�
 const $=id=>document.getElementById(id);
 const store={get(){try{return JSON.parse(localStorage.getItem('sr-v1'))||{}}catch(e){return{}}},set(v){try{localStorage.setItem('sr-v1',JSON.stringify(v))}catch(e){}}};
 const db=store.get();db.notes=db.notes||{};db.best=db.best||{};db.sessions=Array.isArray(db.sessions)?db.sessions:[];
-const cfg=Object.assign({preset:'rc',clef:'treble',sel:null,lm:false,lt:false,acc:false,weak:true,snd:false,sens:6},db.cfg||{});
+const cfg=Object.assign({preset:'rc',clef:'treble',sel:null,lm:false,lt:false,acc:false,weak:true,snd:false,sens:6,dual:false},db.cfg||{});
 const range=(a,b)=>{const r=[];for(let d=a;d<=b;d++)r.push(d);return r};
 if(!Array.isArray(cfg.sel)||!cfg.sel.length||!RANGE[cfg.clef]){const p=PRESETS[0];cfg.preset=p.id;cfg.clef=p.clef;cfg.sel=range(p.lo,p.hi)}
 const save=()=>{db.cfg=cfg;store.set(db)};
@@ -224,22 +229,24 @@ if(s<0)return s%2===0?'下加'+CN[-s/2]+'线':'下加'+CN[(-s-1)/2]+'线下方';
 if(s>8)return s%2===0?'上加'+CN[(s-8)/2]+'线':'上加'+CN[(s-9)/2]+'线上方';
 return s%2===0?'第'+CN[s/2+1]+'线':'第'+CN[(s-1)/2+1]+'间'}
 const posOf=n=>(n.clef==='treble'?'高音谱号':'低音谱号')+posName(n.d-BOT[n.clef]);
-const S={cur:null,prevKey:'',t0:0,missed:false,lock:false,noteCol:'ink',hintM:null,mode:'practice'};
+const S={cur:null,prevKey:'',prevL:'',prevR:'',t0:0,missed:false,lock:false,hints:[],mode:'practice'};
 const sess={ok:0,tot:0,streak:0,tsum:0,tn:0};
 const timer={running:false,score:0,end:0,id:0};
 let actx=null;
-const mic={on:false,ctx:null,an:null,buf:null,stream:null,hist:[],sm:-1,sc:0,last:-1,onset:false,lastOn:0,thr:.006,frame:0,floor:.002,fac:3.3};
-const promptText=()=>mic.on?'看谱，在琴上弹出这个音':'看谱，在下面的键盘上点出这个音';
+const mic={on:false,ctx:null,an:null,buf:null,stream:null,hist:[],sm:-1,sc:0,last:-1,onset:false,lastOn:0,thr:.006,frame:0,floor:.002,fac:3.3,cl:1};
+const promptText=()=>S.cur&&S.cur.length>1?(mic.on?'看谱，左右手一起弹（也可以一个一个弹）':'看谱，在键盘上点出这两个音（可以两只手同时点）'):(mic.on?'看谱，在琴上弹出这个音':'看谱，在下面的键盘上点出这个音');
+const handOf=n=>n.clef==='treble'?'右手':'左手';
+const stOf=k=>db.notes[k]||(db.notes[k]={n:0,ok:0,t:0});
 function pool(){const r=RANGE[cfg.clef];return cfg.sel.filter(d=>d>=r[0]&&d<=r[1]).sort((a,b)=>a-b)}
 function clefFor(d){if(cfg.clef!=='grand')return cfg.clef;if(d<28)return'bass';if(d>28)return'treble';return Math.random()<.5?'treble':'bass'}
 function variants(d){const s=stp(d),v=[0];if(cfg.acc){if([0,1,3,4,5].includes(s))v.push(1);if([1,2,4,5,6].includes(s))v.push(-1)}return v}
-function pick(){
-const ds=pool();if(!ds.length)return null;
+function pickFrom(ds,avoid){
+if(!ds.length)return null;
 let c=[];
 for(const d of ds){const vs=variants(d);for(const a of vs){const n={d,acc:a};let w=a===0?Math.max(vs.length-1,1):1;
 if(cfg.weak){const st=db.notes[keyOf(n)];w*=st&&st.n?1+3*(1-st.ok/st.n)+Math.min((st.ok?st.t/st.ok:3000)/1500,2):2}
 c.push({n,w})}}
-if(c.length>1)c=c.filter(x=>keyOf(x.n)!==S.prevKey);
+if(c.length>1)c=c.filter(x=>keyOf(x.n)!==avoid);
 let r=Math.random()*c.reduce((s,x)=>s+x.w,0);
 for(const x of c){r-=x.w;if(r<=0)return x.n}
 return c[c.length-1].n}
@@ -254,7 +261,7 @@ let h=wh.map(m=>{const l=cfg.lt?LET[OFF.indexOf(m%12)]:'';return`<div class="w" 
 wh.forEach((m,i)=>{if(i<N-1&&!isWhite(m+1))h+=`<div class="b" data-m="${m+1}" style="left:${((i+1)/N-.3/N)*100}%;width:${.6/N*100}%"></div>`});
 const ci=wh.indexOf(60);if(ci>=0)h+=`<div class="mc" style="left:${(ci+.5)/N*100}%">▲ 中央C</div>`;
 kb.innerHTML=h;
-if(S.hintM!==null){const e=keyEl(S.hintM);if(e)e.classList.add('hint')}
+S.hints.forEach(m=>{const e=keyEl(m);if(e)e.classList.add('hint')});
 const sc=$('kbs'),c4=keyEl(60);if(c4&&sc.scrollWidth>sc.clientWidth)sc.scrollLeft=c4.offsetLeft-sc.clientWidth/2+c4.offsetWidth/2}
 const keyEl=m=>$('kb').querySelector(`[data-m="${m}"]`);
 function head(x,y,col,c,d,bot,sp,ghost){
@@ -285,9 +292,9 @@ if(cfg.lm)for(const c of staffs){
 const list=grand&&c==='bass'?LM.bass.filter(m=>m[0]!==28):LM[c];
 list.forEach((m,i)=>{const x=L+5*sp+i*3.2*sp,y=bot[c]-(m[0]-BOT[c])*sp/2;o+=head(x,y,'var(--mut)',c,m[0],bot,sp,true);
 const ly=grand&&c==='treble'?bot[c]-6.6*sp:bot[c]+3.4*sp;o+=`<text class="lb" x="${x}" y="${ly}" text-anchor="middle">${m[1]}</text>`})}
-if(S.cur){const n=S.cur,c=n.clef,y=bot[c]-(n.d-BOT[c])*sp/2,x=R-Math.max(W*.2,4.5*sp);
-const col=S.noteCol==='ok'?'var(--ok)':S.noteCol==='bad'?'var(--felt)':'var(--ink)';
-o+=`<g class="nt">${head(x,y,col,c,n.d,bot,sp,false)}${n.acc?accSvg(x-1.9*sp,y,n.acc,col,sp):''}</g>`}
+if(S.cur){const x=R-Math.max(W*.2,4.5*sp);for(const n of S.cur){const c=n.clef;if(bot[c]===undefined)continue;const y=bot[c]-(n.d-BOT[c])*sp/2;
+const col=n.got?'var(--ok)':S.missed?'var(--felt)':'var(--ink)';
+o+=`<g class="nt">${head(x,y,col,c,n.d,bot,sp,false)}${n.acc?accSvg(x-1.9*sp,y,n.acc,col,sp):''}</g>`}}
 s.innerHTML=o}
 function fb(html,cls){const e=$('fb');e.innerHTML=html;e.className='fb'+(cls?' '+cls:'')}
 function hud(){
@@ -301,14 +308,18 @@ for(const m of lms)if(Math.abs(n.d-m)<Math.abs(n.d-best))best=m;
 const diff=n.d-best,base=LMX[n.clef][best];
 let s=diff===0?`它本身就是地标 ${base}`:`从地标 ${base} 往${diff>0?'上':'下'}数 ${Math.abs(diff)} 步`;
 if(n.acc>0)s+='，再升半音（右边紧挨着的黑键）';if(n.acc<0)s+='，再降半音（左边紧挨着的黑键）';return s}
-function setHint(m){S.hintM=m;const e=keyEl(m);if(e)e.classList.add('hint')}
-function clearHint(){S.hintM=null;$('kb').querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'))}
+function setHint(m){S.hints.push(m);const e=keyEl(m);if(e)e.classList.add('hint')}
+function clearHint(){S.hints=[];$('kb').querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'))}
 function flash(el,c){if(!el)return;el.classList.add(c);setTimeout(()=>el.classList.remove(c),300)}
 function next(){
-const n=pick();S.missed=false;S.noteCol='ink';clearHint();
-if(!n){S.cur=null;fb('先在"自定义要练的音"里选几个音');drawStaff();return}
-n.clef=clefFor(n.d);S.cur=n;S.prevKey=keyOf(n);S.t0=performance.now();
-fb(promptText());drawStaff()}
+S.missed=false;clearHint();
+const ds=pool();let notes=[];
+if(cfg.dual&&cfg.clef==='grand'){const Ld=ds.filter(d=>d<28),Rd=ds.filter(d=>d>=28);
+if(Ld.length&&Rd.length){const r=pickFrom(Rd,S.prevR),l=pickFrom(Ld,S.prevL);r.clef='treble';l.clef='bass';notes=[r,l];S.prevR=keyOf(r);S.prevL=keyOf(l)}}
+if(!notes.length){const n=pickFrom(ds,S.prevKey);if(n){n.clef=clefFor(n.d);notes=[n];S.prevKey=keyOf(n)}}
+if(!notes.length){S.cur=null;fb('先在"自定义要练的音"里选几个音');drawStaff();return}
+notes.forEach(n=>{n.got=false;n.settled=false});
+S.cur=notes;S.t0=performance.now();fb(promptText());drawStaff()}
 function play(m){
 if(!cfg.snd||mic.on)return;
 try{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();
@@ -319,19 +330,23 @@ function answer(m,el){
 play(m);
 if(!S.cur||S.lock)return false;
 if(S.mode==='timed'&&!timer.running)return false;
-const n=S.cur,target=midiOf(n),first=!S.missed,k=keyOf(n);
-const st=db.notes[k]||(db.notes[k]={n:0,ok:0,t:0});
-if(m===target){
-const dt=performance.now()-S.t0;
-if(first){st.n++;st.ok++;st.t+=Math.min(dt,15000);sess.tot++;sess.ok++;sess.streak++;sess.tsum+=dt;sess.tn++;if(timer.running)timer.score++}if(first)logAnswer(k,true,dt);
-S.noteCol='ok';clearHint();flash(el,'okf');fb(`对：${nameOf(n)} · ${posOf(n)}`,'ok');
+const dt=performance.now()-S.t0,notes=S.cur,multi=notes.length>1;
+const hit=notes.find(n=>!n.got&&midiOf(n)===m);
+if(hit){
+hit.got=true;flash(el,'okf');S.hints=S.hints.filter(x=>x!==m);if(el)el.classList.remove('hint');
+if(!hit.settled){hit.settled=true;const k=keyOf(hit),st=stOf(k);st.n++;st.ok++;st.t+=Math.min(dt,15000);logAnswer(k,true,dt)}
+const left=notes.filter(n=>!n.got);
+if(left.length){fb(`对：${handOf(hit)} ${nameOf(hit)}。还差 ${left.length} 个音`,'ok');drawStaff();save();return true}
+const first=!S.missed;sess.tot++;
+if(first){sess.ok++;sess.streak++;sess.tsum+=dt;sess.tn++;if(timer.running)timer.score++}
+fb(multi?'对：'+notes.map(n=>`${handOf(n)} ${nameOf(n)}`).join('，'):`对：${nameOf(hit)} · ${posOf(hit)}`,'ok');
 S.lock=true;drawStaff();hud();save();renderWeak();renderHist();
 setTimeout(()=>{S.lock=false;if(S.mode==='timed'&&!timer.running)return;next()},first?450:650);return true}
-else{
-if(first){st.n++;sess.tot++;sess.streak=0;S.missed=true;logAnswer(k,false,performance.now()-S.t0);save();renderWeak();renderHist()}
-S.noteCol='bad';flash(el,'badf');setHint(target);
-fb(`这是 <b>${nameOf(n)}</b>（${posOf(n)}）。${explain(n)}。点亮着的键继续。`,'bad');drawStaff();hud();return true}}
-function bestKey(){return cfg.preset+(cfg.acc?'+acc':'')}
+if(notes.some(n=>n.got&&midiOf(n)===m))return false;
+if(!S.missed){S.missed=true;sess.streak=0;for(const n of notes)if(!n.settled){n.settled=true;const k=keyOf(n);stOf(k).n++;logAnswer(k,false,dt)}save();renderWeak();renderHist()}
+flash(el,'badf');clearHint();const left=notes.filter(n=>!n.got);left.forEach(n=>setHint(midiOf(n)));
+fb(left.map(n=>`${multi?handOf(n)+'：':''}这是 <b>${nameOf(n)}</b>（${posOf(n)}）。${explain(n)}。`).join('<br>')+'点亮着的键继续。','bad');drawStaff();hud();return true}
+function bestKey(){return cfg.preset+(cfg.acc?'+acc':'')+(cfg.dual&&cfg.clef==='grand'?'+dual':'')}
 function tick(){
 if(!timer.running)return;
 if(performance.now()>=timer.end){
@@ -351,7 +366,7 @@ function renderChips(){
 const r=RANGE[cfg.clef];
 $('chips').innerHTML=range(r[0],r[1]).map(d=>`<button data-d="${d}" aria-pressed="${cfg.sel.includes(d)}">${nameOf({d,acc:0})}</button>`).join('');
 document.querySelectorAll('[data-clef]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.clef===cfg.clef))}
-const TOG=[['tLm','lm'],['tLt','lt'],['tAcc','acc'],['tWeak','weak'],['tSnd','snd']];
+const TOG=[['tLm','lm'],['tLt','lt'],['tAcc','acc'],['tWeak','weak'],['tSnd','snd'],['tDual','dual']];
 function syncToggles(){TOG.forEach(([id,k])=>$(id).setAttribute('aria-pressed',!!cfg[k]))}
 function refresh(){
 $('fig').classList.toggle('grand',cfg.clef==='grand');$('preset').value=cfg.preset;
@@ -360,14 +375,15 @@ if(S.mode==='timed')setMode('timed');else next()}
 $('preset').innerHTML=PRESETS.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')+'<option value="custom">自定义（在下面挑音）</option>';
 $('preset').addEventListener('change',e=>{const v=e.target.value;
 if(v==='custom'){cfg.preset='custom';$('cust').open=true;save();return}
-const p=PRESETS.find(x=>x.id===v);cfg.preset=p.id;cfg.clef=p.clef;cfg.sel=range(p.lo,p.hi);refresh()});
+applyPreset(PRESETS.find(x=>x.id===v));refresh()});
 $('chips').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;
 cfg.sel=cfg.sel.includes(d)?cfg.sel.filter(x=>x!==d):cfg.sel.concat(d);cfg.preset='custom';refresh()});
 document.querySelectorAll('[data-clef]').forEach(b=>b.addEventListener('click',()=>{
 cfg.clef=b.dataset.clef;const r=RANGE[cfg.clef];cfg.sel=cfg.sel.filter(d=>d>=r[0]&&d<=r[1]);
-if(!cfg.sel.length)cfg.sel=range(DEF[cfg.clef][0],DEF[cfg.clef][1]);cfg.preset='custom';refresh()}));
+if(!cfg.sel.length)cfg.sel=range(DEF[cfg.clef][0],DEF[cfg.clef][1]);if(cfg.clef!=='grand')cfg.dual=false;cfg.preset='custom';refresh()}));
 TOG.forEach(([id,k])=>$(id).addEventListener('click',()=>{cfg[k]=!cfg[k];syncToggles();save();
-if(k==='lt')renderKb();if(k==='lm')drawStaff();if(k==='acc')next()}));
+if(k==='lt')renderKb();if(k==='lm')drawStaff();if(k==='acc')next();
+if(k==='dual'){if(cfg.dual&&cfg.clef!=='grand')applyPreset(PRESETS.find(x=>x.id==='d1'));else if(!cfg.dual&&PRESETS.some(x=>x.id===cfg.preset&&x.dual))cfg.preset='custom';refresh()}}));
 $('mPractice').addEventListener('click',()=>setMode('practice'));
 $('mTimed').addEventListener('click',()=>setMode('timed'));
 $('kb').addEventListener('pointerdown',e=>{const k=e.target.closest('[data-m]');if(!k)return;e.preventDefault();answer(+k.dataset.m,k)});
@@ -387,7 +403,7 @@ let run=0;d[0]=1;for(let t=1;t<=maxT;t++){run+=d[t];d[t]=run?d[t]*t/run:1}
 let tau=-1;
 for(let t=minT;t<=maxT;t++){if(d[t]<.15){while(t+1<=maxT&&d[t+1]<d[t])t++;tau=t;break}}
 if(tau<0){let mn=1;for(let t=minT;t<=maxT;t++)if(d[t]<mn){mn=d[t];tau=t}if(mn>.3)return-1}
-if(tau<=1||tau>=maxT)return sr/tau;
+mic.cl=d[tau];if(tau<=1||tau>=maxT)return sr/tau;
 const a=d[tau-1],c=d[tau+1],v=d[tau],den=a+c-2*v,sh=den?(a-c)/(2*den):0;
 return sr/(tau+sh)}
 function micMsg(t){$('micSt').textContent=t}
@@ -406,7 +422,10 @@ if(r<thr){quiet();return}
 const f=yin(b,mic.ctx.sampleRate);if(f<=0)return;
 const x=69+12*Math.log2(f/440),m=Math.round(x);if(Math.abs(x-m)>.45||m<36||m>96)return;
 if(m===mic.sm)mic.sc++;else{mic.sm=m;mic.sc=1}
-if(mic.sc>=3){$('heard').textContent=midiName(m);if(m!==mic.last||mic.onset){if(answer(m,keyEl(m))){mic.last=m;mic.onset=false}}}}
+if(mic.sc>=3){$('heard').textContent=midiName(m);
+const isT=S.cur&&S.cur.some(n=>midiOf(n)===m);
+if(S.cur&&S.cur.length>1&&!isT){const lowT=Math.min(...S.cur.map(n=>midiOf(n)));if(m<lowT&&((lowT-m)%12===0||lowT-m>12))return;if(mic.sc<5||mic.cl>.12)return}
+if(m!==mic.last||mic.onset){if(answer(m,keyEl(m))){mic.last=m;mic.onset=false}}}}
 async function micStart(){
 if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micMsg('这个浏览器拿不到麦克风。请用 https 地址在 Safari 或 Chrome 里打开。');return}
 micMsg('正在请求麦克风权限…');
@@ -455,7 +474,7 @@ if(st===404)return'找不到这个仓库，或者 token 没有授权这个仓库
 if(st===410)return'这个仓库关闭了 Issues，请在仓库 Settings → General → Features 里打开';
 if(st===403)return/rate limit/i.test(e.message||'')?'请求太频繁，稍后会自动重试':'token 权限不够，需要 Issues 的读写权限';
 return'同步失败（'+st+'）'+(e.message?'：'+e.message:'')}
-const presetLabel=k=>{const a=k.endsWith('+acc'),id=a?k.slice(0,-4):k,p=PRESETS.find(x=>x.id===id);return(p?p.name:'自定义')+(a?' + 升降号':'')};
+const presetLabel=k=>{const parts=k.split('+'),p=PRESETS.find(x=>x.id===parts[0]);return(p?p.name:'自定义')+(parts.includes('acc')?' + 升降号':'')+(parts.includes('dual')&&!(p&&p.dual)?' + 双手同时':'')};
 const fmtT=t=>{const d=new Date(t);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 function issueOf(x){
 const acc=x.tot?Math.round(x.ok/x.tot*100):0,avg=x.tn?(x.tsum/x.tn/1000).toFixed(1)+' 秒':'–',d=new Date(x.start);
@@ -463,7 +482,7 @@ const title=`练习记录 · ${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours()
 const rows=Object.entries(x.notes||{}).sort((a,b)=>a[1][1]/a[1][0]-b[1][1]/b[1][0]).map(([k,v])=>`| ${pretty(k)} | ${v[0]} | ${v[0]?Math.round(v[1]/v[0]*100):0}% | ${v[1]?(v[2]/v[1]/1000).toFixed(1)+' 秒':'–'} |`).join('\n');
 const nr={};for(const[k,v]of Object.entries(x.notes||{}))nr[k]=[v[0],v[1],Math.round(v[2])];
 const data={v:1,start:x.start,end:x.end,ms:Math.round(x.ms),tot:x.tot,ok:x.ok,tsum:Math.round(x.tsum),tn:x.tn,preset:x.preset,notes:nr};
-const body=`**${fmtT(x.start)} – ${fmtT(x.end).slice(11)}**\n\n| 时长 | 题数 | 正确率 | 平均反应 | 音域 |\n|---|---|---|---|---|\n| ${clock(x.ms)} | ${x.tot} | ${acc}% | ${avg} | ${presetLabel(x.preset)} |\n\n| 音 | 次数 | 正确率 | 平均 |\n|---|---|---|---|\n${rows}\n\n<!-- sightread-data:${JSON.stringify(data)} -->\n`;
+const body=`**${fmtT(x.start)} – ${fmtT(x.end).slice(11)}**\n\n| 时长 | 音数 | 正确率 | 平均反应 | 音域 |\n|---|---|---|---|---|\n| ${clock(x.ms)} | ${x.tot} | ${acc}% | ${avg} | ${presetLabel(x.preset)} |\n\n| 音 | 次数 | 正确率 | 平均 |\n|---|---|---|---|\n${rows}\n\n<!-- sightread-data:${JSON.stringify(data)} -->\n`;
 return{title,body}}
 function renderSync(){
 const n=db.sessions.filter(x=>x.synced).length,p=pending().length;let t;
@@ -516,7 +535,7 @@ setTimeout(syncUp,2000);
 
 const pad=n=>String(n).padStart(2,'0');
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
-const sessKey=()=>cfg.preset+(cfg.acc?'+acc':'');
+const sessKey=()=>bestKey();
 function logAnswer(k,ok,dt){
 const now=Date.now();
 if(!curS){const l=db.sessions[db.sessions.length-1];if(l&&!l.closed&&now-l.end<600000&&l.preset===sessKey()&&dayKey(l.start)===dayKey(now))curS=l}
