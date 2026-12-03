@@ -82,8 +82,9 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .mic{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:10px 8px 0;padding-top:12px;border-top:1px solid var(--line)}
 .mi{flex:1 1 180px}
 #micSt{font-size:14px;color:var(--mut)}
-.lv{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}
-.lv i{display:block;height:100%;width:0;background:var(--ok)}
+.lv{position:relative;height:10px;background:var(--line);border-radius:5px;margin-top:6px}
+.lv i{display:block;height:100%;width:0;background:var(--ok);border-radius:5px}
+#thrMark{position:absolute;top:-4px;bottom:-4px;height:auto;width:2px;background:#c8102e;border-radius:1px}
 .heard{font-size:15px;white-space:nowrap;color:var(--mut)}
 .heard b{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
 .sens{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);white-space:nowrap}
@@ -128,7 +129,7 @@ h3{font-size:17px;line-height:1.3;margin:0 0 6px;font-weight:800}
 <p id="fb" class="fb">看谱，在下面的键盘上点出这个音</p>
 <div class="mic">
 <button id="micBtn" aria-pressed="false">开启麦克风</button>
-<div class="mi"><span id="micSt">点"开启麦克风"，然后直接在真琴上弹</span><div class="lv" aria-hidden="true"><i id="lvl"></i></div></div>
+<div class="mi"><span id="micSt">点"开启麦克风"，然后直接在真琴上弹</span><div class="lv" aria-hidden="true"><i id="lvl"></i><i id="thrMark"></i></div></div>
 <span class="heard">听到 <b id="heard">–</b></span>
 <label class="sens" for="sens">灵敏度 <input type="range" id="sens" min="1" max="10" step="1"></label>
 </div>
@@ -184,7 +185,7 @@ h3{font-size:17px;line-height:1.3;margin:0 0 6px;font-weight:800}
 <p class="note">记录保存在这台设备的浏览器里。隔一段时间导出一次备份，换设备或清理浏览器后可以导回来。曲线上每个点是一个练习日，题数太少（不到 10 题）的日子不画正确率；换了音域难度会变，想看同一音域的进步就点"只看当前音域"。</p>
 <p class="note" id="histMsg" role="status"></p>
 </section>
-<p class="help">麦克风模式只认单个音：琴的音量开到中等，房间安静一些。没反应就把灵敏度调高，周围一有声音就乱判就调低。不开麦克风时也可以直接点屏幕键盘。中央 C 在你的 61 键琴上是从左数第 3 个 C；答错时，亮起的键就是正确答案。</p>
+<p class="help">麦克风模式只认单个音：琴的音量开到中等，房间安静一些。弹琴时蓝条要超过红线才会识别：没反应就把灵敏度调高，周围一有声音就乱判就调低。不开麦克风时也可以直接点屏幕键盘。中央 C 在你的 61 键琴上是从左数第 3 个 C；答错时，亮起的键就是正确答案。</p>
 </main>
 <script>
 {
@@ -227,7 +228,7 @@ const S={cur:null,prevKey:'',t0:0,missed:false,lock:false,noteCol:'ink',hintM:nu
 const sess={ok:0,tot:0,streak:0,tsum:0,tn:0};
 const timer={running:false,score:0,end:0,id:0};
 let actx=null;
-const mic={on:false,ctx:null,an:null,buf:null,stream:null,hist:[],sm:-1,sc:0,last:-1,onset:false,lastOn:0,thr:.012,frame:0};
+const mic={on:false,ctx:null,an:null,buf:null,stream:null,hist:[],sm:-1,sc:0,last:-1,onset:false,lastOn:0,thr:.006,frame:0,floor:.002,fac:3.3};
 const promptText=()=>mic.on?'看谱，在琴上弹出这个音':'看谱，在下面的键盘上点出这个音';
 function pool(){const r=RANGE[cfg.clef];return cfg.sel.filter(d=>d>=r[0]&&d<=r[1]).sort((a,b)=>a-b)}
 function clefFor(d){if(cfg.clef!=='grand')return cfg.clef;if(d<28)return'bass';if(d>28)return'treble';return Math.random()<.5?'treble':'bass'}
@@ -376,7 +377,8 @@ if(!armed){b.textContent='再点一次确认清空';armed=setTimeout(()=>{armed=
 clearTimeout(armed);armed=0;b.textContent='清空全部记录';db.notes={};db.best={};db.sessions=[];curS=null;save();renderWeak();renderHist();hud()});
 const ro=new ResizeObserver(()=>drawStaff());ro.observe($('staff'));
 if(document.fonts){document.fonts.load('40px "Noto Music"','\u{1D11E}\u{1D122}').then(drawStaff).catch(()=>{});document.fonts.ready.then(drawStaff)}
-const thrOf=v=>.05*Math.pow(.004/.05,(v-1)/9);
+const facOf=v=>8*Math.pow(1.6/8,(v-1)/9);
+const dbPct=r=>Math.max(0,Math.min(100,(20*Math.log10(Math.max(r,1e-6))+70)/60*100));
 const midiName=m=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][m%12]+(Math.floor(m/12)-1);
 function yin(b,sr){
 const W=1024,maxT=Math.min(Math.floor(sr/75),b.length-W),minT=Math.floor(sr/1100),d=new Float32Array(maxT+2);
@@ -394,11 +396,13 @@ if(!mic.on)return;requestAnimationFrame(micLoop);if((mic.frame++)%2)return;
 const an=mic.an,b=mic.buf;
 if(an.getFloatTimeDomainData)an.getFloatTimeDomainData(b);else{const u=new Uint8Array(b.length);an.getByteTimeDomainData(u);for(let i=0;i<b.length;i++)b[i]=(u[i]-128)/128}
 let r=0;for(let i=0;i<b.length;i++)r+=b[i]*b[i];r=Math.sqrt(r/b.length);
-$('lvl').style.width=Math.min(100,r/.15*100)+'%';
+const thr=mic.thr=Math.max(.0006,mic.floor*mic.fac);
+$('lvl').style.width=dbPct(r)+'%';$('thrMark').style.left=dbPct(thr)+'%';
 const now=performance.now(),h=mic.hist;h.push(r);if(h.length>5)h.shift();
-if(r>mic.thr&&h.length>=4&&r>h[0]*1.6&&now-mic.lastOn>150){mic.onset=true;mic.lastOn=now}
-if(r<mic.thr*.6){mic.sm=-1;mic.sc=0;mic.last=-1;$('heard').textContent='–';return}
-if(r<mic.thr)return;
+const quiet=()=>{if(r<mic.floor)mic.floor=mic.floor*.8+r*.2;else mic.floor=mic.floor*.97+r*.03;mic.floor=Math.min(.05,Math.max(.0002,mic.floor))};
+if(r>thr&&h.length>=4&&r>h[0]*1.6&&now-mic.lastOn>150){mic.onset=true;mic.lastOn=now}
+if(r<thr*.6){quiet();mic.sm=-1;mic.sc=0;mic.last=-1;$('heard').textContent='–';return}
+if(r<thr){quiet();return}
 const f=yin(b,mic.ctx.sampleRate);if(f<=0)return;
 const x=69+12*Math.log2(f/440),m=Math.round(x);if(Math.abs(x-m)>.45||m<36||m>96)return;
 if(m===mic.sm)mic.sc++;else{mic.sm=m;mic.sc=1}
@@ -407,12 +411,12 @@ async function micStart(){
 if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micMsg('这个浏览器拿不到麦克风。请用 https 地址在 Safari 或 Chrome 里打开。');return}
 micMsg('正在请求麦克风权限…');
 try{
-const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true}});
 const ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();
 const src=ctx.createMediaStreamSource(st),an=ctx.createAnalyser();an.fftSize=2048;src.connect(an);
-Object.assign(mic,{on:true,ctx,an,stream:st,buf:new Float32Array(an.fftSize),hist:[],sm:-1,sc:0,last:-1,onset:false});
+Object.assign(mic,{on:true,ctx,an,stream:st,buf:new Float32Array(an.fftSize),hist:[],sm:-1,sc:0,last:-1,onset:false,floor:.002});
 $('micBtn').setAttribute('aria-pressed','true');$('micBtn').textContent='关闭麦克风';
-micMsg('正在听：在真琴上弹谱上的音，音量条会跟着跳');
+micMsg('正在听：先安静两秒让它测一下环境音。弹琴时蓝条要超过红线才会识别');
 if(S.cur&&!S.lock&&!S.missed)fb(promptText());
 requestAnimationFrame(micLoop)}
 catch(e){micMsg('没拿到麦克风权限。请在浏览器弹窗里点允许，或在设置里给这个网站打开麦克风。')}}
@@ -420,11 +424,11 @@ function micStop(){
 mic.on=false;
 try{if(mic.stream)mic.stream.getTracks().forEach(t=>t.stop());if(mic.ctx)mic.ctx.close()}catch(e){}
 $('micBtn').setAttribute('aria-pressed','false');$('micBtn').textContent='开启麦克风';
-micMsg('麦克风已关闭，可以直接点屏幕键盘');$('lvl').style.width='0';$('heard').textContent='–';
+micMsg('麦克风已关闭，可以直接点屏幕键盘');$('lvl').style.width='0';$('thrMark').style.left='0';$('heard').textContent='–';
 if(S.cur&&!S.lock&&!S.missed)fb(promptText())}
 $('micBtn').addEventListener('click',()=>{if(mic.on)micStop();else micStart()});
-$('sens').value=cfg.sens;mic.thr=thrOf(cfg.sens);
-$('sens').addEventListener('input',e=>{cfg.sens=+e.target.value;mic.thr=thrOf(cfg.sens);save()});
+$('sens').value=cfg.sens;mic.fac=facOf(cfg.sens);
+$('sens').addEventListener('input',e=>{cfg.sens=+e.target.value;mic.fac=facOf(cfg.sens);save()});
 if(!window.isSecureContext)micMsg('需要用 https 地址打开这个页面，才能用麦克风');
 let curS=null;const ui={ser:'acc',scope:'all',wk:'all'};
 const okKey=k=>/^[A-G][#b]?\d$/.test(k),num=v=>Number(v)||0;
